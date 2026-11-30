@@ -39,6 +39,9 @@ jobs:
             echo "BASE_PATH=/${REPO}" >> "$GITHUB_ENV"
           fi
 
+      # Revisa que Pages esté activado con "GitHub Actions" como fuente.
+      - uses: actions/configure-pages@v6
+
       - run: npm ci
 
       - run: npm run build
