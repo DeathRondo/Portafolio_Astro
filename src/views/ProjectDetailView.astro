@@ -1,0 +1,335 @@
+---
+import { Image } from 'astro:assets';
+import { getEntry, render } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import ExternalIcon from '../components/ExternalIcon.astro';
+import { projectSlug, type Project } from '../lib/projects';
+import { href, languages, projectPath, routes, t, type Lang } from '../i18n/ui';
+
+interface Props {
+  lang: Lang;
+  project: Project;
+}
+
+const { lang, project } = Astro.props;
+const s = t(lang);
+const slug = projectSlug(project.id);
+const { Content } = await render(project);
+const { title, summary, stack, roles, repo, demo, cover, status } = project.data;
+
+// Solo las capas que tienen texto, en un orden fijo.
+const roleKeys = ['frontend', 'backend', 'database', 'deploy'] as const;
+const roleEntries = roleKeys.filter((key) => roles[key]).map((key) => ({ label: s.roles[key], text: roles[key] }));
+
+// El selector de idioma lleva a la misma ficha traducida (o al listado si aún no existe).
+const codes = Object.keys(languages) as Lang[];
+const paths = Object.fromEntries(
+  await Promise.all(
+    codes.map(async (code) => {
+      const translated = await getEntry('projects', `${code}/${slug}`);
+      return [code, translated ? projectPath(code, slug) : routes[code].projects];
+    }),
+  ),
+) as Record<Lang, string>;
+---
+<BaseLayout lang={lang} page="projects" paths={paths} title={`${title} · Edgardo`} description={summary}>
+  <article class="project">
+    <a href={href(lang, 'projects')} class="back">{s.back}</a>
+
+    <header class="page-head">
+      <div class="kicker">{s.projectKicker}</div>
+      <div class="title-row">
+        <h1 class="page-title">{title}</h1>
+        <span class={`status status-${status}`}>{s.status[status]}</span>
+      </div>
+      <p class="page-intro">{summary}</p>
+    </header>
+
+    {
+      cover && (
+        <div class="cover">
+          <Image src={cover} alt={s.coverAlt(title)} widths={[800, 1400]} sizes="(max-width: 900px) 100vw, 70vw" />
+        </div>
+      )
+    }
+
+    <div class="detail">
+      <aside class="facts" aria-label={s.factsLabel}>
+        <section>
+          <h2 class="facts-title">{s.factsStack}</h2>
+          <ul class="tags">
+            {stack.map((tech) => <li class="chip">{tech}</li>)}
+          </ul>
+        </section>
+
+        <section>
+          <h2 class="facts-title">{s.factsLinks}</h2>
+          {
+            repo || demo ? (
+              <div class="links">
+                {repo && (
+                  <a href={repo} class="btn btn-primary" target="_blank" rel="noopener noreferrer">
+                    {s.viewRepo} <ExternalIcon />
+                    <span class="visually-hidden">{s.newTab}</span>
+                  </a>
+                )}
+                {demo && (
+                  <a href={demo} class="btn btn-ghost" target="_blank" rel="noopener noreferrer">
+                    {s.viewDemo} <ExternalIcon />
+                    <span class="visually-hidden">{s.newTab}</span>
+                  </a>
+                )}
+              </div>
+            ) : (
+              <p class="no-links">{s.noLinks}</p>
+            )
+          }
+        </section>
+      </aside>
+
+      <div class="main">
+        {
+          roleEntries.length > 0 && (
+            <section class="roles">
+              <h2 class="section-title">{s.rolesTitle}</h2>
+              <dl>
+                {roleEntries.map((role) => (
+                  <div class="role">
+                    <dt>{role.label}</dt>
+                    <dd>{role.text}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )
+        }
+
+        <div class="prose">
+          <Content />
+        </div>
+      </div>
+    </div>
+  </article>
+</BaseLayout>
+
+<style>
+  .project {
+    display: flex;
+    flex-direction: column;
+    gap: 48px;
+  }
+  .back {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-bottom: -16px;
+    font-family: var(--font-mono);
+    font-size: 14px;
+    color: var(--muted);
+    text-decoration: none;
+  }
+  .back:hover {
+    color: var(--accent);
+  }
+  .page-head {
+    max-width: 860px;
+  }
+  .title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+  }
+  .status {
+    padding: 5px 10px;
+    border-radius: var(--radius-sm);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .status-en-desarrollo {
+    color: var(--accent);
+    border: 1px solid var(--accent-border);
+  }
+  .status-terminado {
+    color: var(--ok-text);
+    border: 1px solid var(--ok-border);
+  }
+
+  .cover {
+    overflow: hidden;
+    aspect-ratio: 16 / 9;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+  }
+  .cover :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  /* Dos columnas: contenido + ficha técnica */
+  .detail {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 280px;
+    grid-template-areas: 'main facts';
+    gap: 56px;
+    align-items: start;
+  }
+  .main {
+    grid-area: main;
+    min-width: 0;
+  }
+  .facts {
+    grid-area: facts;
+    position: sticky;
+    top: 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    padding: 24px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+  }
+  .facts-title {
+    margin: 0 0 12px;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--muted);
+  }
+  .facts-title::before {
+    content: '// ';
+  }
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .links {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .no-links {
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  .roles {
+    margin-bottom: 48px;
+  }
+  .section-title {
+    margin: 0 0 20px;
+    font-size: 26px;
+  }
+  dl {
+    display: grid;
+    gap: 12px;
+    margin: 0;
+  }
+  .role {
+    display: grid;
+    grid-template-columns: 140px minmax(0, 1fr);
+    gap: 16px;
+    padding: 16px 18px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  dt {
+    font-family: var(--font-mono);
+    font-size: 14px;
+    color: var(--accent);
+  }
+  dd {
+    margin: 0;
+    color: var(--text-2);
+  }
+
+  /* Contenido en Markdown */
+  .prose {
+    max-width: 70ch;
+    font-size: 17px;
+    line-height: 1.7;
+    color: var(--text-2);
+  }
+  .prose :global(h2) {
+    margin: 40px 0 12px;
+    font-size: 24px;
+    line-height: 1.2;
+    color: var(--text);
+  }
+  .prose :global(h2:first-child) {
+    margin-top: 0;
+  }
+  .prose :global(h3) {
+    margin: 32px 0 10px;
+    font-size: 19px;
+    color: var(--text);
+  }
+  .prose :global(p) {
+    margin: 0 0 16px;
+  }
+  .prose :global(ul),
+  .prose :global(ol) {
+    margin: 0 0 16px;
+    padding-left: 22px;
+  }
+  .prose :global(li) {
+    margin-bottom: 6px;
+  }
+  .prose :global(strong) {
+    color: var(--text);
+  }
+  .prose :global(code) {
+    padding: 2px 6px;
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+    color: var(--text);
+  }
+  .prose :global(pre) {
+    margin: 0 0 20px;
+    padding: 16px;
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    font-size: 14px;
+  }
+  .prose :global(pre code) {
+    padding: 0;
+    background: none;
+  }
+  .prose :global(img) {
+    margin: 24px 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+
+  @media (max-width: 900px) {
+    .project {
+      gap: 40px;
+    }
+    .detail {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas:
+        'facts'
+        'main';
+      gap: 40px;
+    }
+    .facts {
+      position: static;
+    }
+    .role {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 6px;
+    }
+  }
+</style>

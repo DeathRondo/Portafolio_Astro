@@ -6,7 +6,6 @@ roles:
   frontend: "App móvil nativa en Flutter con almacenamiento local offline-first."
   backend: "API en Laravel con autenticación mediante Sanctum y sincronización."
   database: "Modelo en PostgreSQL para usuarios, ejercicios y series."
-repo: "https://github.com/TU_USUARIO/gym-tracker"
 status: "en-desarrollo"
 order: 1
 ---

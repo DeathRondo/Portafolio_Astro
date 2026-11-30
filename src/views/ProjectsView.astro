@@ -1,0 +1,149 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import ProjectCard from '../components/ProjectCard.astro';
+import { getProjects } from '../lib/projects';
+import { t, type Lang } from '../i18n/ui';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const s = t(lang);
+const projects = await getProjects(lang);
+
+// Tecnologías ordenadas por cuántos proyectos las usan.
+const counts = new Map<string, number>();
+projects.forEach((p) => p.data.stack.forEach((tech) => counts.set(tech, (counts.get(tech) ?? 0) + 1)));
+const techs = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([tech]) => tech);
+---
+<BaseLayout lang={lang} page="projects" title={`${s.projectsTitle} · Edgardo`} description={s.projectsIntro}>
+  <div class="projects-page">
+    <header class="page-head">
+      <div class="kicker">{s.projectsKicker}</div>
+      <h1 class="page-title">{s.projectsTitle}<span class="accent" aria-hidden="true">_</span></h1>
+      <p class="page-intro">{s.projectsIntro}</p>
+    </header>
+
+    <section class="list" aria-labelledby="list-title" data-filter-root data-total-label={s.total(projects.length)}>
+      <div class="section-head">
+        <h2 id="list-title" class="visually-hidden">{s.projectsTitle}</h2>
+        <div class="filters" role="group" aria-label={s.filterLabel}>
+          <button type="button" aria-pressed="true" data-tech="">{s.filterAll}</button>
+          {techs.map((tech) => <button type="button" aria-pressed="false" data-tech={tech}>{tech}</button>)}
+        </div>
+        <span class="section-meta" aria-live="polite" data-count>{s.total(projects.length)}</span>
+      </div>
+
+      <div class="grid">
+        {projects.map((project, i) => <ProjectCard project={project} lang={lang} index={i} />)}
+      </div>
+      <p class="empty" hidden data-empty>{s.noResults}</p>
+    </section>
+  </div>
+</BaseLayout>
+
+<script>
+  const root = document.querySelector<HTMLElement>('[data-filter-root]');
+  if (root) {
+    const buttons = [...root.querySelectorAll<HTMLButtonElement>('[data-tech]')];
+    const cards = [...root.querySelectorAll<HTMLElement>('[data-stack]')];
+    const count = root.querySelector<HTMLElement>('[data-count]');
+    const empty = root.querySelector<HTMLElement>('[data-empty]');
+    const lang = document.documentElement.lang;
+    const pad = (n: number) => String(n).padStart(2, '0');
+
+    buttons.forEach((btn) =>
+      btn.addEventListener('click', () => {
+        const tech = btn.dataset.tech ?? '';
+        buttons.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+        let visible = 0;
+        cards.forEach((card) => {
+          const show = !tech || (card.dataset.stack ?? '').split('|').includes(tech);
+          card.hidden = !show;
+          if (show) visible++;
+        });
+        if (empty) empty.hidden = visible > 0;
+        if (count) {
+          count.textContent = tech
+            ? `${pad(visible)} ${lang === 'es' ? 'de' : 'of'} ${pad(cards.length)}`
+            : (root.dataset.totalLabel ?? '');
+        }
+      }),
+    );
+  }
+</script>
+
+<style>
+  .projects-page {
+    display: flex;
+    flex-direction: column;
+    gap: 56px;
+  }
+  .list {
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+  .section-head {
+    align-items: center;
+  }
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .filters button {
+    min-height: 44px;
+    padding: 0 14px;
+    border: 1px solid var(--border-2);
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--text-2);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    cursor: pointer;
+    transition:
+      background-color 0.2s ease,
+      border-color 0.2s ease,
+      color 0.2s ease;
+  }
+  .filters button:hover {
+    border-color: var(--accent);
+    color: var(--text);
+  }
+  .filters button[aria-pressed='true'] {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--bg);
+    font-weight: 700;
+  }
+  .section-meta {
+    white-space: nowrap;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px;
+  }
+  .grid :global([hidden]) {
+    display: none;
+  }
+  .empty {
+    color: var(--muted);
+  }
+
+  @media (max-width: 900px) {
+    .projects-page {
+      gap: 40px;
+    }
+    .section-head {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+    .grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 20px;
+    }
+  }
+</style>

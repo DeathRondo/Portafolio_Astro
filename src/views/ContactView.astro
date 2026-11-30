@@ -1,0 +1,400 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { site } from '../config';
+import { t, withBase, type Lang } from '../i18n/ui';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const s = t(lang);
+const f = s.form;
+const MAX = 2000;
+
+const others = [
+  { label: 'GitHub', url: site.links.github, icon: '↗', external: true },
+  { label: 'LinkedIn', url: site.links.linkedin, icon: '↗', external: true },
+  { label: s.downloadCv, url: site.cv ? withBase(site.cv) : '', icon: '↓', external: false },
+].filter((o) => o.url);
+---
+<BaseLayout lang={lang} page="contact" title={`${s.contactTitle} · Edgardo`} description={s.contactIntro}>
+  <div class="contact">
+    <header class="page-head">
+      <div class="kicker">{s.contactKicker}</div>
+      <h1 class="page-title">{s.contactHeading}<span class="accent" aria-hidden="true">_</span></h1>
+      <p class="page-intro">{s.contactIntro}</p>
+    </header>
+
+    <div class:list={['cols', { solo: others.length === 0 }]}>
+      <form
+        class="form"
+        action={site.formspreeId ? `https://formspree.io/f/${site.formspreeId}` : undefined}
+        method="post"
+        novalidate
+        data-contact-form
+        data-endpoint={site.formspreeId ? `https://formspree.io/f/${site.formspreeId}` : ''}
+      >
+        <input type="hidden" name="_subject" value={lang === 'es' ? 'Nuevo mensaje desde el portafolio' : 'New message from the portfolio'} />
+        <input type="hidden" name="_language" value={lang} />
+        <!-- Trampa anti-spam: las personas no ven este campo; los bots lo llenan. -->
+        <div class="trap" aria-hidden="true">
+          <label for="gotcha">No llenar</label>
+          <input id="gotcha" type="text" name="_gotcha" tabindex="-1" autocomplete="off" />
+        </div>
+
+        <div class="field">
+          <label for="name">{f.name}</label>
+          <input id="name" name="name" type="text" autocomplete="name" placeholder={f.namePh} required maxlength="120" aria-describedby="name-error" />
+          <p class="error" id="name-error" hidden>{f.errName}</p>
+        </div>
+
+        <div class="field">
+          <label for="email">{f.email}</label>
+          <input id="email" name="email" type="email" autocomplete="email" placeholder={f.emailPh} required maxlength="200" aria-describedby="email-error" />
+          <p class="error" id="email-error" hidden>{f.errEmail}</p>
+        </div>
+
+        <div class="field">
+          <label for="message">{f.message}</label>
+          <textarea id="message" name="message" rows="6" placeholder={f.messagePh} required maxlength={MAX} aria-describedby="message-error message-count"></textarea>
+          <div class="field-foot">
+            <p class="error" id="message-error" hidden>{f.errMessage}</p>
+            <span class="count mono" id="message-count" data-count>0 / {MAX}</span>
+          </div>
+        </div>
+
+        <div class="msg msg-ok" role="status" hidden data-ok>
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"></path></svg>
+          <span><strong>{f.okTitle}</strong> {f.okText}</span>
+        </div>
+        <div class="msg msg-err" role="alert" hidden data-fail>
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5M12 16h.01"></path></svg>
+          <span><strong>{f.failTitle}</strong> {f.failText}</span>
+        </div>
+
+        <div class="submit-row">
+          <p class="privacy">{f.privacy}</p>
+          <button class="btn btn-primary" type="submit" data-label={f.send} data-label-sending={f.sending}>
+            <svg class="spin" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.2-8.6"></path></svg>
+            <span data-label-text>{f.send}</span>
+          </button>
+        </div>
+      </form>
+
+      {
+        others.length > 0 && (
+          <aside class="others" aria-label={lang === 'es' ? 'Otras formas de contacto' : 'Other ways to reach me'}>
+            <div class="others-title mono">{s.alsoFind}</div>
+            {others.map((o) => (
+              <a
+                href={o.url}
+                {...(o.external ? { target: '_blank', rel: 'noopener noreferrer' } : { download: '' })}
+              >
+                <span>
+                  {o.label}
+                  {o.external && <span class="visually-hidden">{s.newTab}</span>}
+                </span>
+                <span class="accent" aria-hidden="true">
+                  {o.icon}
+                </span>
+              </a>
+            ))}
+          </aside>
+        )
+      }
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  const form = document.querySelector<HTMLFormElement>('[data-contact-form]');
+
+  if (form) {
+    const endpoint = form.dataset.endpoint ?? '';
+    const message = form.querySelector<HTMLTextAreaElement>('#message')!;
+    const count = form.querySelector<HTMLElement>('[data-count]')!;
+    const ok = form.querySelector<HTMLElement>('[data-ok]')!;
+    const fail = form.querySelector<HTMLElement>('[data-fail]')!;
+    const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    const label = button.querySelector<HTMLElement>('[data-label-text]')!;
+    const fields = [...form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('#name, #email, #message')];
+
+    const updateCount = () => {
+      count.textContent = `${message.value.length} / ${message.maxLength}`;
+    };
+    message.addEventListener('input', updateCount);
+
+    const isValid = (el: HTMLInputElement | HTMLTextAreaElement) => {
+      if (el.type === 'email') return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(el.value.trim());
+      return el.value.trim().length > 0;
+    };
+
+    const showError = (el: HTMLInputElement | HTMLTextAreaElement, show: boolean) => {
+      el.setAttribute('aria-invalid', String(show));
+      const error = document.getElementById(`${el.id}-error`);
+      if (error) error.hidden = !show;
+    };
+
+    // Una vez marcado un error, se corrige en vivo mientras la persona escribe.
+    fields.forEach((el) =>
+      el.addEventListener('input', () => {
+        if (el.getAttribute('aria-invalid') === 'true') showError(el, !isValid(el));
+      }),
+    );
+
+    const setSending = (sending: boolean) => {
+      button.disabled = sending;
+      form.toggleAttribute('data-sending', sending);
+      label.textContent = (sending ? button.dataset.labelSending : button.dataset.label) ?? '';
+    };
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      ok.hidden = true;
+      fail.hidden = true;
+
+      const invalid = fields.filter((el) => !isValid(el));
+      fields.forEach((el) => showError(el, invalid.includes(el)));
+      if (invalid.length) {
+        invalid[0].focus();
+        return;
+      }
+
+      if (!endpoint) {
+        console.warn('Formulario sin configurar: define PUBLIC_FORMSPREE_ID (ver README).');
+        fail.hidden = false;
+        return;
+      }
+
+      setSending(true);
+      try {
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          body: new FormData(form),
+          headers: { Accept: 'application/json' },
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        form.reset();
+        updateCount();
+        ok.hidden = false;
+      } catch (err) {
+        console.error(err);
+        fail.hidden = false;
+      } finally {
+        setSending(false);
+      }
+    });
+  }
+</script>
+
+<style>
+  .contact {
+    display: flex;
+    flex-direction: column;
+    gap: 48px;
+  }
+  .cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    gap: 40px;
+    align-items: start;
+  }
+  .cols.solo {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 760px;
+  }
+
+  .form {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    padding: 32px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+  }
+  .trap {
+    position: absolute;
+    left: -9999px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  label {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--text-2);
+  }
+  input,
+  textarea {
+    width: 100%;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border-2);
+    border-radius: var(--radius);
+    font: inherit;
+    font-size: 16px;
+    transition:
+      border-color 0.2s ease,
+      box-shadow 0.2s ease;
+  }
+  input {
+    min-height: 48px;
+    padding: 0 14px;
+  }
+  textarea {
+    padding: 12px 14px;
+    resize: vertical;
+    min-height: 140px;
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+  input:focus,
+  textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(242, 184, 75, 0.18);
+  }
+  [aria-invalid='true'] {
+    border-color: var(--err);
+  }
+  .error {
+    font-size: 14px;
+    color: var(--err);
+    animation: fadeIn 0.4s ease both;
+  }
+  .field-foot {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .count {
+    margin-left: auto;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .msg {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    padding: 14px 16px;
+    border-radius: var(--radius);
+    font-size: 15px;
+    line-height: 1.5;
+    animation: fadeIn 0.4s ease both;
+  }
+  .msg[hidden],
+  .error[hidden] {
+    display: none;
+  }
+  .msg svg {
+    flex: 0 0 auto;
+    margin-top: 1px;
+  }
+  .msg-ok {
+    background: var(--ok-bg);
+    border: 1px solid var(--ok-border);
+    color: var(--ok-text);
+  }
+  .msg-err {
+    background: var(--err-bg);
+    border: 1px solid var(--err-border);
+    color: var(--err-text);
+  }
+
+  .submit-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .privacy {
+    max-width: 340px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .btn {
+    padding: 0 24px;
+  }
+  .btn:disabled {
+    background: var(--accent-dim);
+    cursor: progress;
+  }
+  .spin {
+    display: none;
+    animation: spin 0.8s linear infinite;
+  }
+  [data-sending] .spin {
+    display: block;
+  }
+
+  .others {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding-top: 8px;
+  }
+  .others-title {
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .others a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 56px;
+    padding: 0 18px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-size: 17px;
+    text-decoration: none;
+    transition: border-color 0.2s ease;
+  }
+  .others a:hover {
+    border-color: var(--accent);
+  }
+
+  @media (max-width: 900px) {
+    .contact {
+      gap: 40px;
+    }
+    .cols {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .form {
+      padding: 22px 18px;
+    }
+    .submit-row .btn {
+      width: 100%;
+    }
+  }
+
+  @keyframes fadeIn {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+</style>

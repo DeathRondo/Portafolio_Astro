@@ -1,0 +1,68 @@
+---
+import { href, languages, t, withBase, type Lang, type PageKey } from '../i18n/ui';
+
+interface Props {
+  lang: Lang;
+  page: PageKey | null;
+  /** Rutas propias por idioma (p. ej. la ficha de un proyecto). */
+  paths?: Record<Lang, string>;
+}
+
+const { lang, page, paths } = Astro.props;
+const codes = Object.keys(languages) as Lang[];
+---
+<div class="lang" role="group" aria-label={t(lang).langLabel}>
+  {
+    codes.map((code) => (
+      <a
+        href={paths ? withBase(paths[code]) : href(code, page ?? 'home')}
+        hreflang={code}
+        lang={code}
+        aria-current={code === lang ? 'true' : undefined}
+      >
+        {languages[code]}
+      </a>
+    ))
+  }
+</div>
+
+<style>
+  .lang {
+    align-self: flex-start;
+    display: flex;
+    border: 1px solid var(--border-2);
+    border-radius: var(--radius);
+    overflow: hidden;
+    font-family: var(--font-mono);
+    font-size: 13px;
+  }
+  a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    color: var(--muted);
+    text-decoration: none;
+    transition:
+      background-color 0.2s ease,
+      color 0.2s ease;
+  }
+  a:hover {
+    color: var(--text);
+    background: var(--surface-2);
+  }
+  a[aria-current='true'] {
+    background: var(--border-2);
+    color: var(--text);
+  }
+  @media (max-width: 900px) {
+    .lang {
+      font-size: 14px;
+    }
+    a {
+      min-width: 48px;
+      min-height: 48px;
+    }
+  }
+</style>

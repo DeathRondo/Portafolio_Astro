@@ -1,0 +1,344 @@
+---
+import { site } from '../config';
+import { href, t, type Lang, type PageKey } from '../i18n/ui';
+import ExternalIcon from './ExternalIcon.astro';
+import LangSwitch from './LangSwitch.astro';
+
+interface Props {
+  lang: Lang;
+  page: PageKey | null;
+  paths?: Record<Lang, string>;
+}
+
+const { lang, page, paths } = Astro.props;
+const s = t(lang);
+const items: PageKey[] = ['home', 'projects', 'about', 'contact'];
+const social = [
+  { label: 'GitHub', url: site.links.github },
+  { label: 'LinkedIn', url: site.links.linkedin },
+].filter((l) => l.url);
+---
+<header class="site-nav" data-nav>
+  <div class="inner">
+  <div class="bar">
+    <a class="brand" href={href(lang, 'home')}>
+      <span class="brand-handle mono">{site.handle}</span>
+      <span class="brand-name">{site.name}</span>
+      <span class="brand-role">{s.role}</span>
+      <span class="brand-role-short mono" aria-hidden="true">{s.roleShort}</span>
+    </a>
+    <button
+      class="menu-btn"
+      type="button"
+      aria-expanded="false"
+      aria-controls="nav-panel"
+      aria-label={s.menuOpen}
+      data-label-open={s.menuOpen}
+      data-label-close={s.menuClose}
+    >
+      <svg class="icon-menu" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>
+      <svg class="icon-close" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+    </button>
+  </div>
+
+  <div class="panel" id="nav-panel">
+    <nav aria-label={s.navLabel}>
+      <ul>
+        {
+          items.map((key, i) => (
+            <li>
+              <a href={href(lang, key)} aria-current={key === page ? 'page' : undefined}>
+                <span class="num">{String(i + 1).padStart(2, '0')}</span>
+                <span>{s.nav[key]}</span>
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+
+    <div class="foot">
+      {
+        social.length > 0 && (
+          <ul class="social">
+            {social.map((l) => (
+              <li>
+                <a href={l.url} target="_blank" rel="noopener noreferrer">
+                  {l.label} <ExternalIcon />
+                  <span class="visually-hidden">{s.newTab}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        )
+      }
+      <LangSwitch lang={lang} page={page} paths={paths} />
+    </div>
+  </div>
+  </div>
+</header>
+
+<script>
+  const nav = document.querySelector<HTMLElement>('[data-nav]');
+  const btn = nav?.querySelector<HTMLButtonElement>('.menu-btn');
+
+  if (nav && btn) {
+    const mobile = window.matchMedia('(max-width: 900px)');
+
+    const setOpen = (open: boolean) => {
+      nav.toggleAttribute('data-open', open);
+      btn.setAttribute('aria-expanded', String(open));
+      btn.setAttribute('aria-label', (open ? btn.dataset.labelClose : btn.dataset.labelOpen) ?? '');
+    };
+
+    btn.addEventListener('click', () => setOpen(!nav.hasAttribute('data-open')));
+
+    nav.querySelectorAll('.panel a').forEach((link) => {
+      link.addEventListener('click', () => setOpen(false));
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && nav.hasAttribute('data-open')) {
+        setOpen(false);
+        btn.focus();
+      }
+    });
+
+    mobile.addEventListener('change', (e) => {
+      if (!e.matches) setOpen(false);
+    });
+  }
+</script>
+
+<style>
+  /* Escritorio: barra lateral fija a la izquierda */
+  .site-nav {
+    flex: 0 0 auto;
+    width: clamp(220px, 18vw, 320px);
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+  }
+  .inner {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    height: 100dvh;
+    padding: 40px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 40px;
+    overflow-y: auto;
+  }
+
+  .brand {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    color: var(--text);
+    text-decoration: none;
+  }
+  .brand:hover {
+    color: var(--text);
+  }
+  .brand-handle {
+    font-size: 13px;
+    color: var(--accent);
+  }
+  .brand-name {
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .brand-role {
+    font-size: 15px;
+    color: var(--muted);
+  }
+  .brand-role-short,
+  .menu-btn {
+    display: none;
+  }
+
+  .panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 40px;
+  }
+
+  nav ul,
+  .social {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  nav ul {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-family: var(--font-mono);
+    font-size: 15px;
+  }
+  nav a {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: var(--radius);
+    color: var(--text);
+    text-decoration: none;
+    transition: background-color 0.2s ease;
+  }
+  nav a:hover {
+    background: var(--surface-2);
+    color: var(--text);
+  }
+  .num {
+    color: var(--muted);
+  }
+  nav a[aria-current='page'] {
+    background: var(--accent);
+    color: var(--bg);
+    font-weight: 700;
+  }
+  nav a[aria-current='page'] .num {
+    color: inherit;
+  }
+
+  .foot {
+    margin-top: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .social {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    font-size: 15px;
+  }
+  .social a {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text);
+    text-decoration: none;
+  }
+  .social a:hover {
+    color: var(--accent);
+  }
+
+  /* Celular: barra superior con menú desplegable */
+  @media (max-width: 900px) {
+    .site-nav {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      width: 100%;
+      border-right: 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .inner {
+      position: static;
+      height: auto;
+      padding: 0;
+      gap: 0;
+      overflow: visible;
+    }
+    .bar {
+      height: 64px;
+      padding: 0 12px 0 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .brand {
+      gap: 2px;
+    }
+    .brand-handle,
+    .brand-role {
+      display: none;
+    }
+    .brand-name {
+      font-size: 18px;
+    }
+    .brand-role-short {
+      display: block;
+      font-size: 11px;
+      color: var(--accent);
+    }
+    .menu-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 48px;
+      height: 48px;
+      border: 1px solid var(--border-2);
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .icon-close {
+      display: none;
+    }
+    [data-open] .icon-close {
+      display: block;
+    }
+    [data-open] .icon-menu {
+      display: none;
+    }
+
+    .panel {
+      position: absolute;
+      top: 64px;
+      left: 0;
+      right: 0;
+      max-height: calc(100dvh - 64px);
+      overflow-y: auto;
+      padding: 24px 20px 32px;
+      gap: 28px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.45);
+    }
+    /* Sin JavaScript el menú queda visible; con JavaScript se despliega con el botón. */
+    :global(.js) .panel {
+      display: none;
+    }
+    :global(.js) [data-open] .panel {
+      display: flex;
+      animation: slideIn 0.28s ease both;
+    }
+    nav ul {
+      font-size: 18px;
+    }
+    nav a {
+      gap: 12px;
+      min-height: 52px;
+      padding: 0 14px;
+      border-radius: 8px;
+    }
+    .foot {
+      margin-top: 0;
+      gap: 28px;
+      padding: 0 14px;
+    }
+    .social {
+      flex-direction: row;
+      gap: 20px;
+      font-size: 16px;
+    }
+  }
+
+  @keyframes slideIn {
+    from {
+      opacity: 0;
+      transform: translateY(-8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+</style>

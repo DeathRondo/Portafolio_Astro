@@ -1,0 +1,150 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { stack } from '../data/stack';
+import { site } from '../config';
+import { href, t, withBase, type Lang } from '../i18n/ui';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const s = t(lang);
+const groups = Object.entries(stack) as [keyof typeof stack, readonly string[]][];
+---
+<BaseLayout lang={lang} page="about" title={`${s.aboutTitle} · Edgardo`} description={s.aboutLead}>
+  <div class="about">
+    <header class="page-head">
+      <div class="kicker">{s.aboutKicker}</div>
+      <h1 class="page-title">{s.aboutTitle}<span class="accent" aria-hidden="true">_</span></h1>
+      <p class="page-intro">{s.aboutLead}</p>
+      <!-- Reemplaza este párrafo (en src/i18n/ui.ts → aboutPlaceholder) con tu experiencia. -->
+      <p class="placeholder">{s.aboutPlaceholder}</p>
+    </header>
+
+    <section class="stack" aria-labelledby="stack-title">
+      <div class="section-head">
+        <h2 id="stack-title">{s.stackTitle}</h2>
+      </div>
+      <dl class="groups">
+        {
+          groups.map(([key, techs]) => (
+            <div class="group">
+              <dt class="mono">// {s.stackGroups[key]}</dt>
+              <dd>
+                <ul>
+                  {techs.map((tech) => (
+                    <li class="chip">{tech}</li>
+                  ))}
+                </ul>
+              </dd>
+            </div>
+          ))
+        }
+      </dl>
+    </section>
+
+    <section class="cta" aria-labelledby="cta-title">
+      <h2 id="cta-title">{s.aboutCta}</h2>
+      <div class="actions">
+        <a class="btn btn-primary" href={href(lang, 'contact')}>{s.ctaContact}</a>
+        {site.cv && <a class="btn btn-ghost" href={withBase(site.cv)} download>{s.downloadCv} ↓</a>}
+      </div>
+    </section>
+  </div>
+</BaseLayout>
+
+<style>
+  .about {
+    display: flex;
+    flex-direction: column;
+    gap: 72px;
+  }
+  .placeholder {
+    max-width: 760px;
+    padding: 14px 16px;
+    border: 1px dashed var(--border-3);
+    border-radius: var(--radius);
+    color: var(--muted);
+    font-size: 16px;
+  }
+  .stack {
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+  .groups {
+    margin: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+  }
+  .group {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 22px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+  }
+  dt {
+    font-size: 13px;
+    color: var(--accent);
+  }
+  dd {
+    margin: 0;
+  }
+  dd ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .cta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 32px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+  }
+  .cta h2 {
+    font-size: 28px;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  @media (max-width: 1100px) {
+    .groups {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 900px) {
+    .about {
+      gap: 56px;
+    }
+    .groups {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 14px;
+    }
+    .cta {
+      padding: 24px 20px;
+    }
+    .cta h2 {
+      font-size: 24px;
+    }
+    .actions,
+    .actions .btn {
+      width: 100%;
+    }
+  }
+</style>
